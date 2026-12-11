@@ -21,18 +21,29 @@ export default function Contact({ contact }) {
     setSubmitting(true);
     setStatus({ type: "", text: "" });
 
+    const endpoint = import.meta.env.VITE_CONTACT_ENDPOINT || "/api/contact/";
+
     try {
-      const response = await fetch("/api/contact/", {
+      const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
         body: JSON.stringify(form),
       });
+
+      const isJson = response.headers.get("content-type")?.includes("application/json");
+      if (!isJson) {
+        throw new Error("Non-JSON response (static host)");
+      }
+
       const data = await response.json();
 
       if (response.ok) {
         setStatus({
           type: "success",
-          text: data.message || "Thank you! Your message has been saved.",
+          text: data.message || "Thank you! Your message has been sent.",
         });
         setForm({ name: "", email: "", subject: "", message: "" });
       } else {
@@ -42,9 +53,16 @@ export default function Contact({ contact }) {
         setStatus({ type: "error", text: firstError });
       }
     } catch {
+      const mailtoSubject = encodeURIComponent(
+        form.subject || `Portfolio inquiry from ${form.name}`
+      );
+      const mailtoBody = encodeURIComponent(
+        `From: ${form.name} (${form.email})\n\n${form.message}`
+      );
+      window.location.href = `mailto:${contact.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
       setStatus({
-        type: "error",
-        text: `Unable to reach the backend server right now. You can email me directly at ${contact.email}.`,
+        type: "success",
+        text: `Opening your email app to send directly to ${contact.email}.`,
       });
     } finally {
       setSubmitting(false);

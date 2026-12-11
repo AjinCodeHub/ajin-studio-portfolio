@@ -38,7 +38,7 @@ export const FALLBACK_PROFILE = {
   resume: {
     label: "Download Resume",
     filename: "Ajin_AJ_Python_Django_Developer(2).pdf",
-    download_url: "/api/resume/download/",
+    download_url: "/resume/Ajin_AJ_Python_Django_Developer(2).pdf",
   },
 };
 

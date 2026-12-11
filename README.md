@@ -52,6 +52,13 @@ npm run dev
 
 Open `http://localhost:5173` for the live portfolio, or `http://localhost:5173/admin` for the Admin Studio.
 
+## Deploy Frontend-Only (Free Forever on Vercel / Netlify)
+
+1. Push this repository to GitHub.
+2. Import the repo in **Vercel** and set **Root Directory** to `frontend`.
+3. Build command: `npm run build` · Output directory: `dist`.
+4. *(Optional)* To receive contact form emails without running the Python backend, create a free endpoint on Formspree and set `VITE_CONTACT_ENDPOINT` in Vercel Environment Variables. Otherwise, the form automatically opens the visitor's email client pre-filled to your email.
+
 ## API Endpoints
 
 - `GET /api/profile/` — Profile, bio, hero roles, availability, and social links
