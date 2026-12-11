@@ -1,3 +1,5 @@
+import json
+import shutil
 from pathlib import Path
 from django.conf import settings
 from django.http import FileResponse, Http404
@@ -38,6 +40,29 @@ def get_portfolio_content() -> PortfolioContent:
 def _is_admin_authorized(request) -> bool:
     passcode = request.headers.get("X-Admin-Passcode", "")
     return passcode == settings.PORTFOLIO_ADMIN_PASSCODE
+
+
+def _sync_to_frontend_fallback(profile: dict, experience: list, skills: list, projects: list) -> bool:
+    """Write current DB content into frontend/src/data/fallbackData.js for static/Git deploys."""
+    frontend_data_path = settings.BASE_DIR.parent / "frontend" / "src" / "data" / "fallbackData.js"
+    if not frontend_data_path.parent.exists():
+        return False
+
+    static_profile = json.loads(json.dumps(profile or {}))
+    resume_meta = static_profile.get("resume") or {}
+    filename = Path(resume_meta.get("filename") or settings.RESUME_FILENAME).name
+    resume_meta["filename"] = filename
+    resume_meta["download_url"] = f"/resume/{filename}"
+    static_profile["resume"] = resume_meta
+
+    content_js = (
+        f"export const FALLBACK_PROFILE = {json.dumps(static_profile, indent=2, ensure_ascii=False)};\n\n"
+        f"export const FALLBACK_SKILLS = {json.dumps(skills or [], indent=2, ensure_ascii=False)};\n\n"
+        f"export const FALLBACK_PROJECTS = {json.dumps(projects or [], indent=2, ensure_ascii=False)};\n\n"
+        f"export const FALLBACK_EXPERIENCE = {json.dumps(experience or [], indent=2, ensure_ascii=False)};\n"
+    )
+    frontend_data_path.write_text(content_js, encoding="utf-8")
+    return True
 
 
 @api_view(["GET"])
@@ -153,9 +178,13 @@ def admin_content_view(request):
         content.projects = payload["projects"]
 
     content.save()
+    synced = _sync_to_frontend_fallback(
+        content.profile, content.experience, content.skills, content.projects
+    )
     return Response(
         {
             "status": "saved",
+            "synced_to_frontend": synced,
             "profile": content.profile,
             "experience": content.experience,
             "skills": content.skills,
@@ -203,6 +232,15 @@ def admin_resume_upload_view(request):
     profile["resume"] = resume_meta
     content.profile = profile
     content.save()
+
+    frontend_resume_dir = settings.BASE_DIR.parent / "frontend" / "public" / "resume"
+    if frontend_resume_dir.parent.exists():
+        frontend_resume_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, frontend_resume_dir / safe_name)
+
+    _sync_to_frontend_fallback(
+        content.profile, content.experience, content.skills, content.projects
+    )
 
     return Response({"status": "uploaded", "filename": safe_name})
 
